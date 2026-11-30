@@ -601,18 +601,22 @@ class InstrumentationActivityInvoker implements ActivityInvoker {
 
   @Override
   public void finishActivity(Activity activity) {
-    // Stop the activity before calling Activity#finish() as a workaround for the framework bug in
-    // API level 15 to 19 where the framework may not call #onStop and #onDestroy if you call
-    // Activity#finish() while it is resumed. The exact root cause is unknown but moving the
-    // activity back-and-forth between foreground and background helps the finish operation to be
-    // executed so here we try finishing the activity by several means. This hack is not necessary
-    // for the API level above 19.
-    startEmptyActivitySync();
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+      // Stop the activity before calling Activity#finish() as a workaround for a framework bug on
+      // API <= 29 (fixed in Android 11 / API 30 in ActivityRecord#completeFinishing): if the
+      // activity is PAUSED while still visible behind another resumed activity (e.g., a dialog or
+      // translucent overlay), ActivityStack#finishCurrentActivityLocked adds it to
+      // mFinishingActivities waiting for an activityIdle callback that never arrives, preventing
+      // onStop() and onDestroy() from being called.
+      startEmptyActivitySync();
+    }
     getInstrumentation().runOnMainSync(activity::finish);
     if (activityResultWaiter != null) {
       getApplicationContext().sendBroadcast(new Intent(FINISH_BOOTSTRAP_ACTIVITY));
-      startEmptyActivitySync();
-      getInstrumentation().runOnMainSync(activity::finish);
+      if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        startEmptyActivitySync();
+        getInstrumentation().runOnMainSync(activity::finish);
+      }
     }
     getApplicationContext().sendBroadcast(new Intent(FINISH_EMPTY_ACTIVITIES));
     if (activityResultWaiter != null) {

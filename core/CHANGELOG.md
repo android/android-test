@@ -6,6 +6,9 @@
 
 **Bug Fixes**
 
+* Skip the `EmptyActivity` launch workaround in
+  `InstrumentationActivityInvoker#finishActivity` on API 30+.
+
 **New Features**
 
 **Breaking Changes**
