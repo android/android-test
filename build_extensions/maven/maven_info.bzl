@@ -157,6 +157,7 @@ def _findGrpcJavaProtoJar(target):
 collect_maven_info = aspect(
     attr_aspects = [
         "deps",
+        "implementation_deps",
         "exports",
     ],
     doc = """
@@ -239,6 +240,7 @@ def _collect_maven_apk_info_impl(target, ctx):
 collect_maven_apk_info = aspect(
     attr_aspects = [
         "deps",
+        "implementation_deps",
         "exports",
     ],
     fragments = ["platform"],
