@@ -387,7 +387,8 @@ final class UiControllerImpl
   public void loopMainThreadUntilIdle() {
     checkState(Looper.myLooper() == mainLooper, "Expecting to be on main thread!");
     IdleNotifier<IdleNotificationCallback> dynamicIdle = dynamicIdleProvider.get();
-    do {
+    boolean mainQueueRechecked = false;
+    while (true) {
       EnumSet<IdleCondition> condChecks = EnumSet.noneOf(IdleCondition.class);
       if (!asyncIdle.isIdleNow()) {
         asyncIdle.registerNotificationCallback(
@@ -429,13 +430,47 @@ final class UiControllerImpl
       }
 
       try {
-        dynamicIdle = loopUntil(condChecks, dynamicIdle);
+        LoopUntilResult result = loopUntil(condChecks, dynamicIdle);
+        dynamicIdle = result.dynamicIdle;
+        if (result.timedOut) {
+          // The master IdlingPolicy handled the timeout without throwing (e.g. logWarning());
+          // stop looping rather than spinning on a continuously busy main queue.
+          return;
+        }
       } finally {
         asyncIdle.cancelCallback();
         compatIdle.cancelCallback();
         dynamicIdle.cancelCallback();
       }
-    } while (!asyncIdle.isIdleNow() || !compatIdle.isIdleNow() || !dynamicIdle.isIdleNow());
+      if (!asyncIdle.isIdleNow() || !compatIdle.isIdleNow() || !dynamicIdle.isIdleNow()) {
+        continue;
+      }
+      // Recheck the main queue at most once so resources whose isIdleNow() blocks long enough
+      // for a periodic frame to come due (or mutates the UI) cannot loop indefinitely.
+      if (!mainQueueRechecked && mainQueueHasTaskDueSoon()) {
+        mainQueueRechecked = true;
+        continue;
+      }
+      return;
+    }
+  }
+
+  /**
+   * Returns whether the main queue has a task that {@link #loopUntil} would wait for.
+   *
+   * <p>Background work often posts a follow-up task to the main thread and then goes idle. If it
+   * goes idle after {@link #loopUntil} last checked the main queue but before the idle checks in
+   * {@link #loopMainThreadUntilIdle}, those checks report idle while the follow-up task is still
+   * queued. Checking the queue after the idle checks catches the task, because work that has gone
+   * idle has already posted it.
+   */
+  private boolean mainQueueHasTaskDueSoon() {
+    TestLooperManagerCompat testLooperManager = TestLooperManagerCompat.acquire(mainLooper);
+    try {
+      return new Interrogator().peekAtQueueState(testLooperManager, new QueueHasTaskDueSoon());
+    } finally {
+      testLooperManager.release();
+    }
   }
 
   @Override
@@ -464,7 +499,7 @@ final class UiControllerImpl
 
   private void loopUntil(
       IdleCondition condition, IdleNotifier<IdleNotificationCallback> dynamicIdle) {
-    loopUntil(EnumSet.of(condition), dynamicIdle);
+    LoopUntilResult unused = loopUntil(EnumSet.of(condition), dynamicIdle);
   }
 
   /**
@@ -496,7 +531,7 @@ final class UiControllerImpl
    *   loopUntil(IdleCondition.MY_IDLE_CONDITION);
    * }</pre>
    */
-  private IdleNotifier<IdleNotificationCallback> loopUntil(
+  private LoopUntilResult loopUntil(
       EnumSet<IdleCondition> conditions, IdleNotifier<IdleNotificationCallback> dynamicIdle) {
     IdlingPolicy masterIdlePolicy = IdlingPolicies.getMasterIdlingPolicy();
     IdlingPolicy dynamicIdlePolicy = IdlingPolicies.getDynamicIdlingResourceErrorPolicy();
@@ -511,7 +546,7 @@ final class UiControllerImpl
           new Interrogator().loopAndInterrogate(testLooperManager, interrogation);
       if (InterrogationStatus.COMPLETED == result) {
         // did not time out, all conditions happy.
-        return dynamicIdle;
+        return new LoopUntilResult(dynamicIdle, /* timedOut= */ false);
       } else if (InterrogationStatus.INTERRUPTED == result) {
         Log.w(TAG, "Espresso interrogation of the main thread is interrupted");
         throw new RuntimeException("Espresso interrogation of the main thread is interrupted");
@@ -583,7 +618,17 @@ final class UiControllerImpl
       interrogation = null;
       testLooperManager.release();
     }
-    return dynamicIdle;
+    return new LoopUntilResult(dynamicIdle, /* timedOut= */ true);
+  }
+
+  private static final class LoopUntilResult {
+    final IdleNotifier<IdleNotificationCallback> dynamicIdle;
+    final boolean timedOut;
+
+    LoopUntilResult(IdleNotifier<IdleNotificationCallback> dynamicIdle, boolean timedOut) {
+      this.dynamicIdle = dynamicIdle;
+      this.timedOut = timedOut;
+    }
   }
 
   @Override
@@ -598,6 +643,39 @@ final class UiControllerImpl
             }
           }
         });
+  }
+
+  /** Records whether a queue has a task that is due soon or is blocked on a sync barrier. */
+  private static final class QueueHasTaskDueSoon
+      implements Interrogator.QueueInterrogationHandler<Boolean> {
+    private boolean hasTaskDueSoon = false;
+
+    @Override
+    public boolean queueEmpty() {
+      return false;
+    }
+
+    @Override
+    public boolean taskDueSoon() {
+      hasTaskDueSoon = true;
+      return false;
+    }
+
+    @Override
+    public boolean taskDueLong() {
+      return false;
+    }
+
+    @Override
+    public boolean barrierUp() {
+      hasTaskDueSoon = true;
+      return false;
+    }
+
+    @Override
+    public Boolean get() {
+      return hasTaskDueSoon;
+    }
   }
 
   private static final class MainThreadInterrogation
