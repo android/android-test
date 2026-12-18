@@ -18,6 +18,7 @@ package androidx.test.services.shellexecutor;
 
 import static com.google.common.base.Preconditions.checkNotNull;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.concurrent.TimeUnit.NANOSECONDS;
 
 import android.util.Log;
 import java.io.IOException;
@@ -91,18 +92,18 @@ final class ShellCommandExecutor {
             public void run() {
               try {
                 // keep track of overall timeout in case the thread is interrupted
-                long timeout = MILLISECONDS.toNanos(shellCommand.getTimeoutMs());
-                long remainingTimeMs = timeout;
+                long timeoutNanos = MILLISECONDS.toNanos(shellCommand.getTimeoutMs());
+                long remainingTimeNanos = timeoutNanos;
                 long startTime = System.nanoTime();
-                while (processDone.getCount() > 0 && remainingTimeMs > 0) {
+                while (processDone.getCount() > 0 && remainingTimeNanos > 0) {
                   try {
                     // wait on [CountDownLatch]
-                    processDone.await(remainingTimeMs, MILLISECONDS);
+                    processDone.await(remainingTimeNanos, NANOSECONDS);
                   } catch (InterruptedException ie) {
                     // Don't die or rethrow, but do mark the thread as interrupted for other tasks.
                     Thread.currentThread().interrupt();
                   } finally {
-                    remainingTimeMs = timeout - (System.nanoTime() - startTime);
+                    remainingTimeNanos = timeoutNanos - (System.nanoTime() - startTime);
                   }
                 }
               } finally {

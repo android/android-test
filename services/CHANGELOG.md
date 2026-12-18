@@ -6,6 +6,10 @@
 
 **Bug Fixes**
 
+* Fix timeout unit mismatch in `ShellCommandExecutor` so positive shell command
+  timeouts are honored in milliseconds instead of being multiplied by
+  1,000,000x.
+
 **New Features**
 
 **Breaking Changes**

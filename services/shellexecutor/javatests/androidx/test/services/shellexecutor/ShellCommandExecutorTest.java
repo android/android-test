@@ -70,4 +70,55 @@ public class ShellCommandExecutorTest {
 
     assertThat(outputStream.toString("UTF-8")).containsMatch("Hello Shell Exec");
   }
+
+  @Test
+  public void shellCommandExecutorExecute_withTimeout_destroysProcess()
+      throws IOException, InterruptedException {
+    CountDownLatch closeLatch = new CountDownLatch(1);
+    ByteArrayOutputStream outputStream =
+        new ByteArrayOutputStream() {
+          @Override
+          public void close() throws IOException {
+            super.close();
+            closeLatch.countDown();
+          }
+        };
+    ShellCommand shellCommand =
+        new ShellCommand(
+            "sleep",
+            /* parameters= */ ImmutableList.of("30"),
+            /* shellEnv= */ ImmutableMap.of(),
+            /* executeThroughShell= */ false,
+            /* timeoutMs= */ 200);
+
+    shellCommandExecutor.execute(shellCommand, outputStream);
+
+    assertThat(closeLatch.await(10, SECONDS)).isTrue();
+  }
+
+  @Test
+  public void shellCommandExecutorExecute_withTimeout_completesBeforeTimeout()
+      throws IOException, InterruptedException {
+    CountDownLatch closeLatch = new CountDownLatch(1);
+    ByteArrayOutputStream outputStream =
+        new ByteArrayOutputStream() {
+          @Override
+          public void close() throws IOException {
+            super.close();
+            closeLatch.countDown();
+          }
+        };
+    ShellCommand shellCommand =
+        new ShellCommand(
+            "sleep 1 && echo Hello Shell Exec",
+            /* parameters= */ ImmutableList.of(),
+            /* shellEnv= */ ImmutableMap.of(),
+            /* executeThroughShell= */ true,
+            /* timeoutMs= */ 10_000);
+
+    shellCommandExecutor.execute(shellCommand, outputStream);
+
+    assertThat(closeLatch.await(15, SECONDS)).isTrue();
+    assertThat(outputStream.toString("UTF-8")).containsMatch("Hello Shell Exec");
+  }
 }
