@@ -104,8 +104,7 @@ final class Throwables {
   private static List<String> getCauseStackTraceLines(Throwable exception) {
     if (exception.getCause() != null) {
       String fullTrace = getFullStackTrace(exception);
-      BufferedReader reader =
-          new BufferedReader(new StringReader(fullTrace.substring(exception.toString().length())));
+      BufferedReader reader = new BufferedReader(new StringReader(fullTrace));
       List<String> causedByLines = new ArrayList<String>();
 
       try {

@@ -23,3 +23,18 @@ axt_android_local_test(
         "@maven//:com_google_truth_truth",
     ],
 )
+
+axt_android_local_test(
+    name = "ThrowablesTest",
+    size = "small",
+    srcs = [
+        "ThrowablesTest.java",
+    ],
+    manifest_values = {
+        "minSdkVersion": "24",
+    },
+    deps = [
+        "//ext/junit",
+        "//services/events/java/androidx/test/services/events",
+    ],
+)
