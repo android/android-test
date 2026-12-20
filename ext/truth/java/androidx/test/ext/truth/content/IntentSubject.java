@@ -46,32 +46,67 @@ public final class IntentSubject extends Subject {
     this.actual = subject;
   }
 
-  /** @see #hasComponentClass(String) */
+  /**
+   * Asserts that the intent has a component with the name of the given class as its class name.
+   *
+   * @see #hasComponentClass(String)
+   */
   public final void hasComponentClass(Class<?> componentClass) {
     hasComponentClass(componentClass.getName());
   }
 
+  /**
+   * Asserts that the intent has a component with the given package name and class name.
+   *
+   * @see #hasComponentPackage(String)
+   * @see #hasComponentClass(String)
+   */
   public final void hasComponent(String packageName, String className) {
     hasComponentPackage(packageName);
     hasComponentClass(className);
   }
 
+  /**
+   * Asserts that the intent has a component with the same package name and class name as the given
+   * component.
+   *
+   * @see #hasComponent(String, String)
+   */
   public final void hasComponent(ComponentName component) {
     hasComponent(component.getPackageName(), component.getClassName());
   }
 
-  /** @see #hasComponentClass(Class) */
+  /**
+   * Asserts that the intent has a component with the given class name.
+   *
+   * <p>Fails if the intent has no component, e.g. because it is an implicit intent.
+   *
+   * @see #hasComponentClass(Class)
+   */
   public final void hasComponentClass(String className) {
     failIfIntentIsNull();
-    check("getComponent().getClassName()")
-        .that(actual.getComponent().getClassName())
-        .isEqualTo(className);
+    ComponentName component = actual.getComponent();
+    if (component == null) {
+      failWithActual("expected to have a component with class name", className);
+      return;
+    }
+    check("getComponent().getClassName()").that(component.getClassName()).isEqualTo(className);
   }
 
+  /**
+   * Asserts that the intent has a component with the given package name.
+   *
+   * <p>Fails if the intent has no component, e.g. because it is an implicit intent.
+   */
   public final void hasComponentPackage(String packageName) {
     failIfIntentIsNull();
+    ComponentName component = actual.getComponent();
+    if (component == null) {
+      failWithActual("expected to have a component with package name", packageName);
+      return;
+    }
     check("getComponent().getPackageName()")
-        .that(actual.getComponent().getPackageName())
+        .that(component.getPackageName())
         .isEqualTo(packageName);
   }
 

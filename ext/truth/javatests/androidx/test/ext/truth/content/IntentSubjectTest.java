@@ -95,6 +95,14 @@ public class IntentSubjectTest {
   }
 
   @Test
+  public void hasComponentClass_failsWithNoComponent() {
+    AssertionError e =
+        assertThrows(AssertionError.class, () -> assertThat(new Intent()).hasComponentClass("Foo"));
+    assertThat(e).factValue("expected to have a component with class name").isEqualTo("Foo");
+    assertThat(e).factValue("but was").isEqualTo("Intent {  }");
+  }
+
+  @Test
   public void hasComponentPackage() {
     Intent intent = new Intent();
     intent.setClassName("com.foo", "Foo");
@@ -107,6 +115,15 @@ public class IntentSubjectTest {
         assertThrows(
             AssertionError.class, () -> assertThat((Intent) null).hasComponentPackage("com.foo"));
     assertThat(e).factValue("Intent not expected to be").isEqualTo("null");
+  }
+
+  @Test
+  public void hasComponentPackage_failsWithNoComponent() {
+    AssertionError e =
+        assertThrows(
+            AssertionError.class, () -> assertThat(new Intent()).hasComponentPackage("com.foo"));
+    assertThat(e).factValue("expected to have a component with package name").isEqualTo("com.foo");
+    assertThat(e).factValue("but was").isEqualTo("Intent {  }");
   }
 
   @Test
@@ -123,6 +140,15 @@ public class IntentSubjectTest {
         assertThrows(
             AssertionError.class, () -> assertThat((Intent) null).hasComponent("com.foo", "Foo"));
     assertThat(e).factValue("Intent not expected to be").isEqualTo("null");
+  }
+
+  @Test
+  public void hasComponent_failsWithNoComponent() {
+    assertThrows(
+        AssertionError.class, () -> assertThat(new Intent()).hasComponent("com.foo", "Foo"));
+    assertThrows(
+        AssertionError.class,
+        () -> assertThat(new Intent()).hasComponent(new ComponentName("com.foo", "Foo")));
   }
 
   @Test
