@@ -21,6 +21,8 @@ import static com.google.common.truth.ExpectFailure.assertThat;
 import static com.google.common.truth.ExpectFailure.expectFailureAbout;
 
 import android.accounts.Account;
+import android.os.Parcel;
+import android.os.Parcelable;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -43,5 +45,87 @@ public final class ParcelableSubjectTest {
         expectFailureAbout(
             parcelables(), whenTesting -> whenTesting.that(account).marshallsEquallyTo(other));
     assertThat(failure).factValue("expected to serialize like").isEqualTo(other.toString());
+  }
+
+  @Test
+  public void marshallsEquallyTo_failsWhenOtherMarshallsToPrefix() {
+    Derived parcelable = new Derived(1, 2);
+    Base other = new Base(1);
+    AssertionError failure =
+        expectFailureAbout(
+            parcelables(), whenTesting -> whenTesting.that(parcelable).marshallsEquallyTo(other));
+    assertThat(failure).factValue("expected to serialize like").isEqualTo(other.toString());
+  }
+
+  @Test
+  public void marshallsEquallyTo_failsWhenMarshallsToPrefixOfOther() {
+    Base parcelable = new Base(1);
+    Derived other = new Derived(1, 2);
+    AssertionError failure =
+        expectFailureAbout(
+            parcelables(), whenTesting -> whenTesting.that(parcelable).marshallsEquallyTo(other));
+    assertThat(failure).factValue("expected to serialize like").isEqualTo(other.toString());
+  }
+
+  private static class Base implements Parcelable {
+
+    public static final Creator<Base> CREATOR =
+        new Creator<Base>() {
+          @Override
+          public Base createFromParcel(Parcel source) {
+            return new Base(source.readInt());
+          }
+
+          @Override
+          public Base[] newArray(int size) {
+            return new Base[size];
+          }
+        };
+
+    private final int x;
+
+    Base(int x) {
+      this.x = x;
+    }
+
+    @Override
+    public int describeContents() {
+      return 0;
+    }
+
+    @Override
+    public void writeToParcel(Parcel dest, int flags) {
+      dest.writeInt(x);
+    }
+  }
+
+  /** Marshalls to the bytes of its {@link Base} followed by a field of its own. */
+  private static final class Derived extends Base {
+
+    public static final Creator<Derived> CREATOR =
+        new Creator<Derived>() {
+          @Override
+          public Derived createFromParcel(Parcel source) {
+            return new Derived(source.readInt(), source.readInt());
+          }
+
+          @Override
+          public Derived[] newArray(int size) {
+            return new Derived[size];
+          }
+        };
+
+    private final int y;
+
+    Derived(int x, int y) {
+      super(x);
+      this.y = y;
+    }
+
+    @Override
+    public void writeToParcel(Parcel dest, int flags) {
+      super.writeToParcel(dest, flags);
+      dest.writeInt(y);
+    }
   }
 }
