@@ -112,6 +112,66 @@ public class LocationSubjectTest {
   }
 
   @Test
+  public void isNotAt() {
+    Location location = new Location(GPS_PROVIDER);
+    location.setLatitude(1);
+    location.setLongitude(-1);
+
+    Location other = new Location(GPS_PROVIDER);
+    other.setLatitude(2);
+    other.setLongitude(-2);
+
+    assertThat(location).isNotAt(other);
+    assertThat(location).isNotAt(2, -2);
+  }
+
+  @Test
+  public void isNotAt_sameLatitude() {
+    Location location = new Location(GPS_PROVIDER);
+    location.setLatitude(1);
+    location.setLongitude(-1);
+
+    Location other = new Location(GPS_PROVIDER);
+    other.setLatitude(1);
+    other.setLongitude(-2);
+
+    assertThat(location).isNotAt(other);
+    assertThat(location).isNotAt(1, -2);
+  }
+
+  @Test
+  public void isNotAt_sameLongitude() {
+    Location location = new Location(GPS_PROVIDER);
+    location.setLatitude(1);
+    location.setLongitude(-1);
+
+    Location other = new Location(GPS_PROVIDER);
+    other.setLatitude(2);
+    other.setLongitude(-1);
+
+    assertThat(location).isNotAt(other);
+    assertThat(location).isNotAt(2, -1);
+  }
+
+  @Test
+  public void isNotAt_at() {
+    Location location = new Location(GPS_PROVIDER);
+    location.setLatitude(1);
+    location.setLongitude(-1);
+
+    Location other = new Location(GPS_PROVIDER);
+    other.setLatitude(1);
+    other.setLongitude(-1);
+
+    try {
+      assertThat(location).isNotAt(other);
+      fail();
+    } catch (AssertionError e) {
+      assertThat(e).factValue("expected not to be at").isEqualTo("1.0, -1.0");
+    }
+  }
+
+  @Test
   public void isNearby() {
     Location location = new Location(GPS_PROVIDER);
     location.setLatitude(1);

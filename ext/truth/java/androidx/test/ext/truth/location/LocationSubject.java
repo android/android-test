@@ -89,18 +89,28 @@ public class LocationSubject extends Subject {
     isAt(other.getLatitude(), other.getLongitude());
   }
 
+  /** Verifies that the location is at the given latitude/longitude. */
   public void isAt(double latitude, double longitude) {
     check("getLatitude()").that(actual.getLatitude()).isEqualTo(latitude);
     check("getLongitude()").that(actual.getLongitude()).isEqualTo(longitude);
   }
 
+  /**
+   * Verifies that the location is not at the same latitude/longitude as another location, i.e. that
+   * its latitude, its longitude, or both are different.
+   */
   public void isNotAt(Location other) {
     isNotAt(other.getLatitude(), other.getLongitude());
   }
 
+  /**
+   * Verifies that the location is not at the given latitude/longitude, i.e. that its latitude, its
+   * longitude, or both are different.
+   */
   public void isNotAt(double latitude, double longitude) {
-    check("getLatitude()").that(actual.getLatitude()).isNotEqualTo(latitude);
-    check("getLongitude()").that(actual.getLongitude()).isNotEqualTo(longitude);
+    if (actual.getLatitude() == latitude && actual.getLongitude() == longitude) {
+      failWithActual("expected not to be at", latitude + ", " + longitude);
+    }
   }
 
   public FloatSubject distanceTo(double latitude, double longitude) {
