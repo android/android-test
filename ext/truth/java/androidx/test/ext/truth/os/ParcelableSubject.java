@@ -54,16 +54,16 @@ public final class ParcelableSubject<T extends Parcelable> extends Subject {
 
   /** Asserts that the subject serializes to the same bytes as some other one. */
   public void marshallsEquallyTo(Parcelable other) {
+    if (!Arrays.equals(marshall(actual), marshall(other))) {
+      failWithActual(fact("expected to serialize like", other));
+    }
+  }
+
+  private static byte[] marshall(Parcelable parcelable) {
     Parcel parcel = Parcel.obtain();
     try {
-      actual.writeToParcel(parcel, 0);
-      byte[] actualBytes = parcel.marshall();
-      parcel.setDataPosition(0);
-      other.writeToParcel(parcel, 0);
-      byte[] otherBytes = parcel.marshall();
-      if (!Arrays.equals(actualBytes, otherBytes)) {
-        failWithActual(fact("expected to serialize like", other));
-      }
+      parcelable.writeToParcel(parcel, 0);
+      return parcel.marshall();
     } finally {
       parcel.recycle();
     }
