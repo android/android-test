@@ -8,6 +8,8 @@
 
 * Skip the `EmptyActivity` launch workaround in
   `InstrumentationActivityInvoker#finishActivity` on API 30+.
+* Unregister the API 29+ `ViewTreeObserver` frame-commit callback in
+  `ViewCapture#forceRedraw` when the coroutine completes or is canceled.
 
 **New Features**
 
