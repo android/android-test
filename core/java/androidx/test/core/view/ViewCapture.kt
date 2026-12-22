@@ -29,6 +29,7 @@ import android.view.PixelCopy
 import android.view.Surface
 import android.view.SurfaceView
 import android.view.View
+import android.view.ViewTreeObserver
 import android.view.ViewTreeObserver.OnDrawListener
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
@@ -118,41 +119,82 @@ fun View.captureToBitmapAsync(rect: Rect? = null): ListenableFuture<Bitmap> {
  */
 @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
 suspend fun View.forceRedraw() {
-  checkState(handler.looper.isCurrentThread, "Must be called from view's handler thread")
+  val viewHandler = handler
+  checkState(viewHandler.looper.isCurrentThread, "Must be called from view's handler thread")
   if (!getControlledLooper().areDrawCallbacksSupported()) {
     Log.i("ViewCapture", "Skipping forceRedraw as it is not supported")
     return
   }
 
+  val registeredViewTreeObserver = viewTreeObserver
   var drawListener: OnDrawListener? = null
+  var frameCommitCallback: Runnable? = null
   try {
     return suspendCancellableCoroutine<Unit> { cont ->
       if (Build.VERSION.SDK_INT >= 29 && isHardwareAccelerated) {
-        viewTreeObserver.registerFrameCommitCallback() {
+        val callback = Runnable {
           Log.i("forceRedraw", "FrameCommitCallback complete")
-          cont.resume(Unit)
+          if (cont.isActive) {
+            cont.resume(Unit)
+          }
         }
+        frameCommitCallback = callback
+        registeredViewTreeObserver.registerFrameCommitCallback(callback)
       } else {
-        drawListener =
+        val listener =
           object : OnDrawListener {
             var handled = false
 
             override fun onDraw() {
               if (!handled) {
                 handled = true
-                cont.resume(Unit)
+                if (cont.isActive) {
+                  cont.resume(Unit)
+                }
               }
             }
           }
-        viewTreeObserver.addOnDrawListener(drawListener)
+        drawListener = listener
+        registeredViewTreeObserver.addOnDrawListener(listener)
       }
       invalidate()
     }
   } finally {
-    if (drawListener != null) {
-      // post as async event to avoid 'cannot remove on draw listener inside of onDraw' error
-      handler.post { viewTreeObserver.removeOnDrawListener(drawListener) }
+    if (Build.VERSION.SDK_INT >= 29) {
+      frameCommitCallback?.let { callback ->
+        unregisterFrameCommitCallback(viewHandler, registeredViewTreeObserver, callback)
+      }
     }
+    drawListener?.let { listener ->
+      // post as async event to avoid 'cannot remove on draw listener inside of onDraw' error
+      viewHandler.post {
+        val observer =
+          if (registeredViewTreeObserver.isAlive) registeredViewTreeObserver else viewTreeObserver
+        if (observer.isAlive) {
+          observer.removeOnDrawListener(listener)
+        }
+      }
+    }
+  }
+}
+
+@RequiresApi(29)
+private fun View.unregisterFrameCommitCallback(
+  viewHandler: Handler,
+  registeredViewTreeObserver: ViewTreeObserver,
+  callback: Runnable,
+) {
+  val unregister = Runnable {
+    val observer =
+      if (registeredViewTreeObserver.isAlive) registeredViewTreeObserver else viewTreeObserver
+    if (observer.isAlive && observer.unregisterFrameCommitCallback(callback)) {
+      Log.d("ViewCapture", "Unregistered pending FrameCommitCallback")
+    }
+  }
+  if (viewHandler.looper.isCurrentThread) {
+    unregister.run()
+  } else {
+    viewHandler.post(unregister)
   }
 }
 
