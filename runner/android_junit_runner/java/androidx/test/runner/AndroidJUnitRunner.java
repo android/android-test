@@ -106,6 +106,8 @@ import org.junit.runners.model.RunnerBuilder;
  * <p><b>Running all tests listed in a file:</b> adb shell am instrument -w -e testFile
  * /sdcard/tmp/testFile.txt com.android.foo/com.android.test.runner.AndroidJUnitRunner The file
  * should contain a list of line separated package names or test classes and optionally methods.
+ * Use {@code //} to add a comment on its own line or after an entry, for example
+ * {@code com.android.foo.FooTest#testFoo // Smoke test}.
  * Valid package names consist of one or more java identifiers delimited by the '.' character, in
  * which the first character of the last identifier is not a capitalized letter. Valid class names
  * consist of one or more java identifiers delimited by the '.' character, in which the first
@@ -118,6 +120,8 @@ import org.junit.runners.model.RunnerBuilder;
  * <p><b>Running all tests not listed in a file:</b> adb shell am instrument -w -e notTestFile
  * /sdcard/tmp/notTestFile.txt com.android.foo/com.android.test.runner.AndroidJUnitRunner The file
  * should contain a list of line separated package names or test classes and optionally methods.
+ * Use {@code //} to add a comment on its own line or after an entry, for example
+ * {@code com.android.foo.FooTest#testFoo // Disabled until issue #123 is fixed}.
  * Valid package names consist of one or more java identifiers delimited by the '.' character, in
  * which the first character of the last identifier is not a capitalized letter. Valid class names
  * consist of one or more java identifiers delimited by the '.' character, in which the first
