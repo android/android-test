@@ -494,16 +494,45 @@ public class RunnerArgs {
 
     private TestFileArgs parseFromFileStream(BufferedReader reader) throws IOException {
       TestFileArgs args = new TestFileArgs();
-        String line;
-        while ((line = reader.readLine()) != null) {
-          if (isClassOrMethod(line)) {
-            args.tests.add(parseTestClass(line));
-          } else {
-            // validate and parse test package
-            args.packages.addAll(parseTestPackages(line));
+      String line;
+      while ((line = reader.readLine()) != null) {
+        int commentStart = findTestFileComment(line);
+        if (commentStart >= 0) {
+          line = line.substring(0, commentStart).trim();
+          if (line.isEmpty()) {
+            continue;
           }
         }
+        if (isClassOrMethod(line)) {
+          args.tests.add(parseTestClass(line));
+        } else {
+          args.packages.addAll(parseTestPackages(line));
+        }
+      }
       return args;
+    }
+
+    private static int findTestFileComment(String line) {
+      // Parameterised test names can contain literal //, for example method[https://example.com].
+      char opening = 0;
+      int depth = 0;
+      for (int i = 0; i < line.length(); i++) {
+        char c = line.charAt(i);
+        if (depth == 0) {
+          if (line.startsWith("//", i)) {
+            return i;
+          }
+          if (c == '[' || c == '(') {
+            opening = c;
+            depth = 1;
+          }
+        } else if (c == opening) {
+          depth++;
+        } else if (c == (opening == '[' ? ']' : ')')) {
+          depth--;
+        }
+      }
+      return -1;
     }
 
     private BufferedReader openFile(Instrumentation instr, String filePath) throws IOException {

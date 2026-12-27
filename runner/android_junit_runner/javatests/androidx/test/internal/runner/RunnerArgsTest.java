@@ -276,6 +276,49 @@ public class RunnerArgsTest {
     assertEquals("pkg.number.two", args.testPackages.get(1));
   }
 
+  @Test
+  public void testFromBundle_testFileWithComments() throws IOException {
+    File file = tmpFolder.newFile("tests.txt");
+    writeFiltersToFile(
+        file,
+        Arrays.asList(
+            "// Selected tests",
+            "pkg.one  // Include the whole package",
+            "pkg.two.ExampleTest\t// All methods",
+            "pkg.three.OtherTest#method // See #123"));
+    Bundle b = new Bundle();
+    b.putString(RunnerArgs.ARGUMENT_TEST_FILE, file.getPath());
+
+    RunnerArgs args = new RunnerArgs.Builder().fromBundle(getInstrumentation(), b).build();
+
+    assertThat(args.testPackages).containsExactly("pkg.one");
+    assertThat(args.tests).hasSize(2);
+    assertThat(args.tests.get(0).testClassName).isEqualTo("pkg.two.ExampleTest");
+    assertThat(args.tests.get(0).methodName).isNull();
+    assertThat(args.tests.get(1).testClassName).isEqualTo("pkg.three.OtherTest");
+    assertThat(args.tests.get(1).methodName).isEqualTo("method");
+  }
+
+  @Test
+  public void testFromBundle_testFileKeepsDoubleSlashesInParameters() throws IOException {
+    File file = tmpFolder.newFile("tests.txt");
+    writeFiltersToFile(
+        file,
+        Arrays.asList(
+            "ExampleTest#method[0: ) // slash] // First case",
+            "ExampleTest#method(left // right)",
+            "ExampleTest#method[[1] // [2]]// Last case"));
+    Bundle b = new Bundle();
+    b.putString(RunnerArgs.ARGUMENT_TEST_FILE, file.getPath());
+
+    RunnerArgs args = new RunnerArgs.Builder().fromBundle(getInstrumentation(), b).build();
+
+    assertThat(args.tests).hasSize(3);
+    assertThat(args.tests.get(0).methodName).isEqualTo("method[0: ) // slash]");
+    assertThat(args.tests.get(1).methodName).isEqualTo("method(left // right)");
+    assertThat(args.tests.get(2).methodName).isEqualTo("method[[1] // [2]]");
+  }
+
   /** Test failure reading a testfile */
   @Test(expected = IllegalArgumentException.class)
   @SuppressWarnings("TestExceptionChecker")
@@ -338,6 +381,27 @@ public class RunnerArgsTest {
     assertThat(args.tests).hasSize(1);
     assertEquals("ClassName4", args.tests.get(0).testClassName);
     assertEquals("method2", args.tests.get(0).methodName);
+  }
+
+  @Test
+  public void testFromBundle_notTestFileWithComments() throws IOException {
+    FakeTestStorage fakeStorage = new FakeTestStorage();
+    fakeStorage.addInputFile(
+        "disabled.txt",
+        "  // Temporarily disabled\n"
+            + "pkg.one // See #123\n"
+            + "pkg.two.ExampleTest#method[https://example.com] // Flaky");
+    Bundle b = new Bundle();
+    b.putString(RunnerArgs.ARGUMENT_USE_TEST_STORAGE_SERVICE, "true");
+    b.putString(RunnerArgs.ARGUMENT_NOT_TEST_FILE, "disabled.txt");
+
+    RunnerArgs args =
+        new RunnerArgs.Builder(fakeStorage).fromBundle(getInstrumentation(), b).build();
+
+    assertThat(args.notTestPackages).containsExactly("pkg.one");
+    assertThat(args.notTests).hasSize(1);
+    assertThat(args.notTests.get(0).testClassName).isEqualTo("pkg.two.ExampleTest");
+    assertThat(args.notTests.get(0).methodName).isEqualTo("method[https://example.com]");
   }
 
   @Test
